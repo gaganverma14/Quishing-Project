@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Non-URL Quishing Detector: research demo</title>
+<style>
+  body { font-family: Arial, sans-serif; max-width: 760px; margin: 30px auto; padding: 0 18px; color: #1a1a1a; }
+  h1 { font-size: 22px; margin-bottom: 4px; } h2 { font-size: 17px; margin: 0 0 8px; }
+  .sub { color: #555; margin-bottom: 18px; font-size: 14px; }
+  .card { border: 1px solid #ccc; border-radius: 8px; padding: 16px; margin-bottom: 18px; }
+  select, button, input[type=file] { font-size: 14px; padding: 6px 8px; margin-right: 6px; }
+  button { background: #1a1a1a; color: #fff; border: none; border-radius: 6px; cursor: pointer; padding: 8px 14px; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; margin-top: 12px; }
+  .box { flex: 1; min-width: 220px; font-size: 14px; }
+  .field { margin: 5px 0; } .field b { display: inline-block; width: 150px; }
+  code { background: #f0f0f0; padding: 2px 5px; border-radius: 3px; font-size: 12px; word-break: break-all; display: inline-block; }
+  .tag { display: inline-block; padding: 3px 9px; border-radius: 12px; font-weight: bold; font-size: 13px; }
+  .benign { background: #e6f4ea; color: #1e6b2e; } .malicious { background: #fdecea; color: #b22222; }
+  img.qr { width: 240px; height: 240px; image-rendering: pixelated; border: 1px solid #ddd; }
+  .note { color: #666; font-size: 12px; margin-top: 8px; } .err { color: #b22222; font-size: 14px; margin-top: 8px; }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<h1>Non-URL Quishing Detector (research demo)</h1>
+<p class="sub">All codes are synthetic: made-up domains, network names that do not exist, invalid payment handles. Scanning them is harmless; do not print and post them in public places.</p>
+
+<div class="card">
+  <h2>1. Generate a QR code</h2>
+  <select id="cat"><option value="wifi">Wi-Fi</option><option value="upi">UPI payment</option><option value="vcard">vCard</option><option value="calendar">Calendar</option></select>
+  <select id="kind"><option value="malicious">malicious</option><option value="benign">benign</option><option value="random">random</option></select>
+  <select id="grp"><option value="any">any template group</option><option value="base">base (seen in training)</option><option value="aug">aug (seen in training)</option><option value="test">test (never seen)</option></select>
+  <button onclick="gen()">Generate QR</button>
+  <div id="genout" class="row hide">
+    <div class="box"><img id="genqr" class="qr" alt="generated QR"><div class="note">Right-click the image to save it, or scan it with a phone.</div></div>
+    <div class="box">
+      <div class="field"><b>Category:</b> <span id="g_cat"></span></div>
+      <div class="field"><b>Template:</b> <span id="g_tmpl"></span> (<span id="g_group"></span>)</div>
+      <div class="field"><b>True label:</b> <span id="g_true" class="tag"></span></div>
+      <div class="field"><b>Model verdict:</b> <span id="g_verdict" class="tag"></span> <span id="g_ok"></span></div>
+      <div class="field"><b>Malicious score:</b> <span id="g_p"></span></div>
+      <div class="field"><b>Seen in training:</b> <span id="g_seen"></span></div>
+      <div class="field"><b>Payload text:</b> <code id="g_payload"></code></div>
+    </div>
+  </div>
+  <div id="generr" class="err"></div>
+  <div class="note">Group meanings: base and aug templates were used to train the model; test templates were never used in training, so a wrong verdict on a test template shows the generalization limit measured in the experiments.</div>
+</div>
+
+<div class="card">
+  <h2>2. Classify an uploaded QR image</h2>
+  <input type="file" id="file" accept="image/*"><button onclick="classify()">Check this QR code</button>
+  <div id="clsout" class="hide">
+    <div class="field"><b>Category:</b> <span id="c_cat"></span></div>
+    <div class="field"><b>Verdict:</b> <span id="c_verdict" class="tag"></span></div>
+    <div class="field"><b>Malicious score:</b> <span id="c_p"></span></div>
+    <div class="field"><b>Decoded payload:</b> <code id="c_payload"></code></div>
+  </div>
+  <div id="clserr" class="err"></div>
+  <div class="note">The image is decoded first, the payload type is read from the text, then the matching model classifies the re-rendered code.</div>
+</div>
+
+<script>
+function tag(el, v) { el.textContent = v; el.className = "tag " + v.toLowerCase(); }
+async function gen() {
+  const e = document.getElementById("generr"); e.textContent = "";
+  const r = await fetch(`/generate?category=${cat.value}&label=${kind.value}&group=${grp.value}`); const d = await r.json();
+  if (!r.ok) { e.textContent = d.error; return; }
+  document.getElementById("genqr").src = "data:image/png;base64," + d.qr_png_base64;
+  g_cat.textContent = d.category; g_tmpl.textContent = d.template; g_group.textContent = d.group;
+  tag(g_true, d.true_label); tag(g_verdict, d.verdict);
+  g_ok.textContent = d.model_correct ? "(correct)" : "(wrong)"; g_p.textContent = (d.malicious_probability * 100).toFixed(1) + "%";
+  g_seen.textContent = d.seen_in_training ? "yes (base or aug template)" : "no (held-out test template)";
+  g_payload.textContent = d.payload; genout.classList.remove("hide");
+}
+async function classify() {
+  const e = document.getElementById("clserr"); e.textContent = ""; clsout.classList.add("hide");
+  if (!file.files.length) { e.textContent = "Choose an image first."; return; }
+  const f = new FormData(); f.append("qr_image", file.files[0]);
+  const r = await fetch("/classify", { method: "POST", body: f }); const d = await r.json();
+  if (!r.ok) { e.textContent = d.error; return; }
+  c_cat.textContent = d.category; tag(c_verdict, d.verdict); c_p.textContent = (d.malicious_probability * 100).toFixed(1) + "%";
+  c_payload.textContent = d.decoded_payload; clsout.classList.remove("hide");
+}
+</script>
+</body>
+</html>
