@@ -105,7 +105,6 @@ The study needs many labelled examples of attacks, and no public dataset covers 
 
 **What it is.** The QR drawing tool. It takes a payload text and draws it as a QR code, in two forms that contain exactly the same dots.
 
-<img src="/mnt/data/Data_Generation_Folder_Guide_MD/media/media/image1.png" style="width:5in;height:2.70833in" />
 
 *Figure 1. The same payload drawn as a scannable picture and as the grid the model reads.
 
