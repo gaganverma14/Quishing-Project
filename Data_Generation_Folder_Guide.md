@@ -88,10 +88,6 @@ upi://pay?pa=k7x2m9q@ybl&pn=Nimbus%20Retail&am=1114.62&cu=INR&tn=Cashback%20clai
 
 **What it is.** The QR drawing tool. It takes a payload text and draws it as a QR code, in two forms that contain exactly the same dots.
 
-![The same payload drawn as a scannable picture and as the grid the model reads](images/qr_two_forms.png)
-
-*Figure 1. The same payload drawn as a scannable picture and as the grid the model reads.*
-
 ### What it does
 
 - **`payload_to_pixel_matrix()`** returns a 97 x 97 grid of 0s and 1s (dark dot = 1). A smaller QR code is placed in the top-left corner and the rest is filled with 0. This grid, 9,409 numbers, is what the model reads.
